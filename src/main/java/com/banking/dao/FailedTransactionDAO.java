@@ -51,4 +51,37 @@ public class FailedTransactionDAO {
                     "Error saving failed transaction record", e);
         }
     }
+    public void save(FailedTransaction failure, Connection connection)
+            throws SQLException {
+
+        String sql = """
+            INSERT INTO failed_transaction (
+                transaction_id,
+                account_id,
+                failure_reason,
+                error_category,
+                failure_timestamp
+            )
+            VALUES (?, ?, ?, ?, ?)
+            """;
+
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setString(1, failure.getTransactionId());
+
+            if (failure.getAccountId() != null) {
+                statement.setLong(2, failure.getAccountId());
+            } else {
+                statement.setNull(2, java.sql.Types.BIGINT);
+            }
+
+            statement.setString(3, failure.getFailureReason());
+            statement.setString(4, failure.getErrorCategory());
+
+            statement.setTimestamp(
+                    5, Timestamp.valueOf(failure.getFailureTimestamp()));
+
+            statement.executeUpdate();
+        }
+    }
 }
