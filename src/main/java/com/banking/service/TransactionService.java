@@ -312,33 +312,27 @@ public class TransactionService {
 
             connection.setAutoCommit(false);
 
-            // Check whether this transaction ID already exists
-            if (transactionDAO.findById(transactionId, connection).isPresent()) {
+            Transaction transaction = new Transaction(
+                    transactionId,
+                    null,
+                    accountId,
+                    amount,
+                    "DEPOSIT",
+                    "PENDING",
+                    now,
+                    null,
+                    null
+            );
 
+            boolean inserted = transactionDAO.saveIfAbsent(transaction, connection);
+
+            if (!inserted) {
                 connection.rollback();
-
                 throw new InvalidTransactionException(
-                        "Duplicate transaction ID: " + transactionId);
-            }
-
-
-
-
-                try {
-                // 1. Insert PENDING transaction
-                Transaction transaction = new Transaction(
-                        transactionId,
-                        null,
-                        accountId,
-                        amount,
-                        "DEPOSIT",
-                        "PENDING",
-                        now,
-                        null,
-                        null
+                        "Duplicate transaction ID: " + transactionId
                 );
-
-                transactionDAO.save(transaction, connection);
+            }
+            try {
 
                 // 2. Update account balance
                 String sql = """
@@ -480,29 +474,32 @@ public class TransactionService {
 
             connection.setAutoCommit(false);
 
-            // Check for duplicate transaction ID
-            if (transactionDAO.findById(transactionId, connection).isPresent()) {
-                connection.rollback();
+            Transaction transaction = new Transaction(
+                    transactionId,
+                    accountId,
+                    null,
+                    amount,
+                    "WITHDRAWAL",
+                    "PENDING",
+                    now,
+                    null,
+                    null
+            );
 
+            boolean inserted = transactionDAO.saveIfAbsent(transaction, connection);
+
+            if (!inserted) {
+                connection.rollback();
                 throw new InvalidTransactionException(
-                        "Duplicate transaction ID: " + transactionId);
+                        "Duplicate transaction ID: " + transactionId
+                );
             }
+
+            // Check for duplicate transaction ID
+
 
             try {
                 // 1. Insert PENDING transaction
-                Transaction transaction = new Transaction(
-                        transactionId,
-                        accountId,
-                        null,
-                        amount,
-                        "WITHDRAWAL",
-                        "PENDING",
-                        now,
-                        null,
-                        null
-                );
-
-                transactionDAO.save(transaction, connection);
 
                 // 2. Lock account and check balance
                 String selectSql = """
@@ -680,27 +677,30 @@ public class TransactionService {
 
         try (Connection connection = DBConnection.getConnection()) {
             connection.setAutoCommit(false);
-            if (transactionDAO.findById(transactionId, connection).isPresent()) {
-                connection.rollback();
 
+            Transaction transaction = new Transaction(
+                    transactionId,
+                    sourceAccountId,
+                    destinationAccountId,
+                    amount,
+                    "TRANSFER",
+                    "PENDING",
+                    now,
+                    null,
+                    null
+            );
+
+            boolean inserted = transactionDAO.saveIfAbsent(transaction, connection);
+
+            if (!inserted) {
+                connection.rollback();
                 throw new InvalidTransactionException(
-                        "Duplicate transaction ID: " + transactionId);
+                        "Duplicate transaction ID: " + transactionId
+                );
             }
 
             try {
-                Transaction transaction = new Transaction(
-                        transactionId,
-                        sourceAccountId,
-                        destinationAccountId,
-                        amount,
-                        "TRANSFER",
-                        "PENDING",
-                        now,
-                        null,
-                        null
-                );
 
-                transactionDAO.save(transaction, connection);
 
                 // 2. Lock both accounts in ascending order
                 String selectSql = """
