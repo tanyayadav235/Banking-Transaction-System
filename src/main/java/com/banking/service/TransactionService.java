@@ -1,10 +1,15 @@
 package com.banking.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.banking.dao.TransactionDAO;
 import com.banking.dao.TransactionAuditDAO;
 import com.banking.dao.FailedTransactionDAO;
 
 import com.banking.database.DBConnection;
+
+
 
 import com.banking.exception.InsufficientBalanceException;
 import com.banking.exception.AccountNotFoundException;
@@ -24,6 +29,8 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 public class TransactionService {
+    private static final Logger logger =
+            LoggerFactory.getLogger(TransactionService.class);
     private final TransactionDAO transactionDAO = new TransactionDAO();
     private final TransactionAuditDAO auditDAO = new TransactionAuditDAO();
     private final FailedTransactionDAO failedTransactionDAO =
@@ -295,6 +302,9 @@ public class TransactionService {
             long accountId,
             BigDecimal amount) {
 
+        logger.info("Transaction started | ID: {} | Operation: DEPOSIT | Account: {}",
+                transactionId, accountId);
+
         long startTime = System.currentTimeMillis();
 
         LocalDateTime now = LocalDateTime.now();
@@ -380,8 +390,13 @@ public class TransactionService {
 
                 auditDAO.save(audit, connection);
 
+
+
                 // 5. Commit everything
                 connection.commit();
+
+                logger.info("Transaction successful | ID: {} | Operation: DEPOSIT",
+                        transactionId);
 
 //                System.out.println("Deposit successful!");
 //                System.out.println("Transaction ID: " + transactionId);
@@ -389,6 +404,8 @@ public class TransactionService {
                 return transactionId;
 
             } catch (Exception e) {
+                logger.error("Deposit failed | ID: {} | Reason: {}",
+                        transactionId, e.getMessage());
 
                 connection.rollback();
 
@@ -448,6 +465,8 @@ public class TransactionService {
             }
 
         } catch (SQLException e) {
+            logger.error("Transaction failed | ID: {} | Reason: {}",
+                    transactionId, e.getMessage());
             throw new RuntimeException("Deposit processing failed", e);
         }
     }
@@ -457,6 +476,9 @@ public class TransactionService {
             String transactionId,
             long accountId,
             BigDecimal amount) {
+
+        logger.info("Transaction started | ID: {} | Operation: WITHDRAWAL | Account: {}",
+                transactionId, accountId);
 
         long startTime = System.currentTimeMillis();
         LocalDateTime now = LocalDateTime.now();
@@ -580,13 +602,17 @@ public class TransactionService {
 
                 // 8. Commit
                 connection.commit();
+                logger.info("Transaction successful | ID: {} | Operation: WITHDRAWAL",
+                        transactionId);
 
-                System.out.println("Withdrawal successful!");
-                System.out.println("Transaction ID: " + transactionId);
+//                System.out.println("Withdrawal successful!");
+//                System.out.println("Transaction ID: " + transactionId);
 
                 return transactionId;
 
             } catch (Exception e) {
+                logger.error("Withdrawal failed | ID: {} | Reason: {}",
+                        transactionId, e.getMessage());
 
                 connection.rollback();
 
@@ -648,6 +674,8 @@ public class TransactionService {
             }
 
         } catch (SQLException e) {
+            logger.error("Withdrawal database error | ID: {} | Reason: {}",
+                    transactionId, e.getMessage());
             throw new RuntimeException("Withdrawal processing failed", e);
         }
     }
@@ -658,6 +686,8 @@ public class TransactionService {
             long sourceAccountId,
             long destinationAccountId,
             BigDecimal amount) {
+        logger.info("Transaction started | ID: {} | Operation: TRANSFER | From: {} | To: {}",
+                transactionId, sourceAccountId, destinationAccountId);
 
         long startTime = System.currentTimeMillis();
 
@@ -813,13 +843,17 @@ public class TransactionService {
 
                 // 8. Commit
                 connection.commit();
+                logger.info("Transaction successful | ID: {} | Operation: TRANSFER",
+                        transactionId);
 
-                System.out.println("Transfer successful!");
-                System.out.println("Transaction ID: " + transactionId);
+//                System.out.println("Transfer successful!");
+//                System.out.println("Transaction ID: " + transactionId);
 
                 return transactionId;
 
             } catch (Exception e) {
+                logger.error("Transfer failed | ID: {} | Reason: {}",
+                        transactionId, e.getMessage());
 
                 connection.rollback();
 
@@ -881,6 +915,8 @@ public class TransactionService {
             }
 
         } catch (SQLException e) {
+            logger.error("Transfer database error | ID: {} | Reason: {}",
+                    transactionId, e.getMessage());
             throw new RuntimeException("Transfer processing failed", e);
         }
     }
