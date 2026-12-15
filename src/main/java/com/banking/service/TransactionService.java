@@ -383,8 +383,8 @@ public class TransactionService {
                 // 5. Commit everything
                 connection.commit();
 
-                System.out.println("Deposit successful!");
-                System.out.println("Transaction ID: " + transactionId);
+//                System.out.println("Deposit successful!");
+//                System.out.println("Transaction ID: " + transactionId);
 
                 return transactionId;
 
@@ -452,14 +452,15 @@ public class TransactionService {
         }
     }
 
+
     public String withdrawWithTracking(
             String transactionId,
             long accountId,
             BigDecimal amount) {
 
         long startTime = System.currentTimeMillis();
-
         LocalDateTime now = LocalDateTime.now();
+
         if (transactionId == null || transactionId.isBlank()) {
             throw new InvalidTransactionException(
                     "Transaction ID cannot be empty");
@@ -474,6 +475,35 @@ public class TransactionService {
 
             connection.setAutoCommit(false);
 
+            // 1. Lock account BEFORE inserting transaction
+            String selectSql = """
+                SELECT balance, status
+                FROM account
+                WHERE account_id = ?
+                FOR UPDATE
+                """;
+
+            BigDecimal balance;
+            String status;
+
+            try (PreparedStatement statement =
+                         connection.prepareStatement(selectSql)) {
+
+                statement.setLong(1, accountId);
+
+                try (ResultSet rs = statement.executeQuery()) {
+
+                    if (!rs.next()) {
+                        throw new AccountNotFoundException(
+                                "Account not found: " + accountId);
+                    }
+
+                    balance = rs.getBigDecimal("balance");
+                    status = rs.getString("status");
+                }
+            }
+
+            // 2. Insert transaction only if ID is new
             Transaction transaction = new Transaction(
                     transactionId,
                     accountId,
@@ -486,60 +516,31 @@ public class TransactionService {
                     null
             );
 
-            boolean inserted = transactionDAO.saveIfAbsent(transaction, connection);
+            boolean inserted =
+                    transactionDAO.saveIfAbsent(transaction, connection);
 
             if (!inserted) {
                 connection.rollback();
+
                 throw new InvalidTransactionException(
-                        "Duplicate transaction ID: " + transactionId
-                );
+                        "Duplicate transaction ID: " + transactionId);
             }
 
-            // Check for duplicate transaction ID
-
-
             try {
-                // 1. Insert PENDING transaction
 
-                // 2. Lock account and check balance
-                String selectSql = """
-                    SELECT balance, status
-                    FROM account
-                    WHERE account_id = ?
-                    FOR UPDATE
-                    """;
-
-                BigDecimal balance;
-                String status;
-
-                try (PreparedStatement statement =
-                             connection.prepareStatement(selectSql)) {
-
-                    statement.setLong(1, accountId);
-
-                    try (ResultSet rs = statement.executeQuery()) {
-
-                        if (!rs.next()) {
-                            throw new AccountNotFoundException(
-                                    "Account not found: " + accountId);
-                        }
-
-                        balance = rs.getBigDecimal("balance");
-                        status = rs.getString("status");
-                    }
-                }
-
+                // 3. Validate account
                 if (!"ACTIVE".equals(status)) {
                     throw new InvalidTransactionException(
                             "Account is not active");
                 }
 
+                // 4. Check sufficient balance
                 if (balance.compareTo(amount) < 0) {
                     throw new InsufficientBalanceException(
                             "Insufficient balance! Available: ₹" + balance);
                 }
 
-                // 3. Deduct amount
+                // 5. Deduct amount
                 String updateSql = """
                     UPDATE account
                     SET balance = balance - ?
@@ -554,7 +555,7 @@ public class TransactionService {
                     statement.executeUpdate();
                 }
 
-                // 4. Mark transaction SUCCESS
+                // 6. Update transaction status
                 transactionDAO.updateStatus(
                         transactionId,
                         "SUCCESS",
@@ -563,7 +564,7 @@ public class TransactionService {
                         connection
                 );
 
-                // 5. Save audit record
+                // 7. Save audit
                 TransactionAudit audit = new TransactionAudit(
                         0,
                         transactionId,
@@ -577,7 +578,7 @@ public class TransactionService {
 
                 auditDAO.save(audit, connection);
 
-                // 6. Commit
+                // 8. Commit
                 connection.commit();
 
                 System.out.println("Withdrawal successful!");
@@ -589,7 +590,7 @@ public class TransactionService {
 
                 connection.rollback();
 
-                // Save failure details separately
+                // Record failure separately
                 try (Connection failureConnection =
                              DBConnection.getConnection()) {
 
@@ -622,7 +623,7 @@ public class TransactionService {
                         failedTransactionDAO.save(
                                 failure, failureConnection);
 
-                        TransactionAudit audit = new TransactionAudit(
+                        TransactionAudit failureAudit = new TransactionAudit(
                                 0,
                                 transactionId,
                                 Thread.currentThread().getName(),
@@ -633,7 +634,7 @@ public class TransactionService {
                                 e.getMessage()
                         );
 
-                        auditDAO.save(audit, failureConnection);
+                        auditDAO.save(failureAudit, failureConnection);
 
                         failureConnection.commit();
 
@@ -650,6 +651,7 @@ public class TransactionService {
             throw new RuntimeException("Withdrawal processing failed", e);
         }
     }
+
 
     public String transferWithTracking(
             String transactionId,
