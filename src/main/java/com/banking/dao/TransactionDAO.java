@@ -265,4 +265,48 @@ public class TransactionDAO {
         }
     }
 
+    public java.util.List<Transaction> findAll() {
+
+        String sql = """
+            SELECT transaction_id, source_account_id,
+                   destination_account_id, amount,
+                   transaction_type, status, created_at,
+                   processed_at, failure_reason
+            FROM transactions
+            ORDER BY created_at DESC
+            """;
+
+        java.util.List<Transaction> transactions =
+                new java.util.ArrayList<>();
+
+        try (Connection connection = DBConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet resultSet = statement.executeQuery()) {
+
+            while (resultSet.next()) {
+
+                Transaction transaction = new Transaction(
+                        resultSet.getString("transaction_id"),
+                        resultSet.getObject("source_account_id", Long.class),
+                        resultSet.getObject("destination_account_id", Long.class),
+                        resultSet.getBigDecimal("amount"),
+                        resultSet.getString("transaction_type"),
+                        resultSet.getString("status"),
+                        resultSet.getTimestamp("created_at").toLocalDateTime(),
+                        resultSet.getTimestamp("processed_at") != null
+                                ? resultSet.getTimestamp("processed_at").toLocalDateTime()
+                                : null,
+                        resultSet.getString("failure_reason")
+                );
+
+                transactions.add(transaction);
+            }
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Error retrieving transactions", e);
+        }
+
+        return transactions;
+    }
+
 }

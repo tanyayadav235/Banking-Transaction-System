@@ -9,18 +9,22 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import com.banking.database.DBConnection;
 
 public class PerformanceBenchmark {
 
-    private static final long ACCOUNT_ID = 5;
-    private static final int TOTAL_TRANSACTIONS = 500;
+    private static final long[] ACCOUNT_IDS = {5, 8, 9, 10};
+    private static final int TOTAL_TRANSACTIONS = 50000;
 
     public static void main(String[] args) throws InterruptedException {
-
         int[] threadCounts = {1, 5, 10, 20};
 
-        for (int threads : threadCounts) {
-            runBenchmark(threads);
+        try {
+            for (int threads : threadCounts) {
+                runBenchmark(threads);
+            }
+        } finally {
+            DBConnection.closePool();
         }
     }
 
@@ -46,6 +50,7 @@ public class PerformanceBenchmark {
                 new CountDownLatch(TOTAL_TRANSACTIONS);
 
         String runId = UUID.randomUUID().toString();
+        System.out.println("Run ID: " + runId);
 
         long startTime = System.nanoTime();
 
@@ -59,9 +64,13 @@ public class PerformanceBenchmark {
                             "PERF-" + numberOfThreads + "-"
                                     + runId + "-" + transactionNumber;
 
+                    long accountId = ACCOUNT_IDS[
+                            (transactionNumber - 1) % ACCOUNT_IDS.length
+                            ];
+
                     transactionService.depositWithTracking(
                             transactionId,
-                            ACCOUNT_ID,
+                            accountId,
                             BigDecimal.ONE
                     );
 

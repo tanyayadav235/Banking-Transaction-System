@@ -1,6 +1,6 @@
 # Banking Transaction Processing System
 
-A Java-based banking transaction processing system built with PostgreSQL and JDBC. The project focuses on secure transaction handling, database consistency, idempotency, and concurrent transaction processing.
+A Java-based banking transaction processing system built with PostgreSQL and JDBC. The project focuses on secure transaction handling, database consistency, idempotency, and concurrent transaction processing. It also includes a basic web-based frontend to interact with banking operations.
 
 ## Features
 
@@ -14,6 +14,9 @@ A Java-based banking transaction processing system built with PostgreSQL and JDB
 - Audit logs and failed transaction records
 - Custom exception handling
 - SQL reports and performance benchmarking
+- HikariCP connection pooling for database connectivity
+- REST API endpoints for account and transaction operations
+- Web-based dashboard for managing transactions and viewing account details
 
 ## Technology Stack
 
@@ -22,9 +25,15 @@ A Java-based banking transaction processing system built with PostgreSQL and JDB
 | Java 21 | Backend development |
 | PostgreSQL | Relational database |
 | JDBC | Database connectivity |
+| HikariCP | Database connection pooling |
 | Maven | Dependency management |
 | JUnit 5 | Unit and integration testing |
 | SLF4J / Logback | Logging |
+| HTML | Frontend structure |
+| CSS | Frontend styling |
+| JavaScript | Frontend functionality |
+| Bootstrap 5 | Responsive UI |
+| Java HttpServer | REST API |
 | IntelliJ IDEA | Development environment |
 
 ## Project Structure
@@ -35,6 +44,8 @@ BankingTransactionSystem/
 ├── src/
 │   ├── main/
 │   │   └── java/com/banking/
+│   │       ├── api/
+│   │       ├── database/
 │   │       ├── model/
 │   │       ├── dao/
 │   │       ├── service/
@@ -42,6 +53,11 @@ BankingTransactionSystem/
 │   │
 │   └── test/
 │       └── java/com/banking/
+│
+├── frontend/
+│   ├── index.html
+│   ├── style.css
+│   └── script.js
 │
 ├── Database/
 │   ├── schema.sql
@@ -58,7 +74,7 @@ BankingTransactionSystem/
 2. Create a database named `banking_system`.
 3. Execute `Database/schema.sql`.
 4. Execute `Database/seed.sql`.
-5. Configure your database connection in the project.
+5. Configure your database connection using environment variables.
 
 Update the database connection settings with your local PostgreSQL username and password. Do not commit database credentials to GitHub.
 
@@ -73,7 +89,10 @@ git clone https://github.com/heyimtanya/Banking-Transaction-System.git
 2. Open the project in IntelliJ IDEA.
 3. Configure PostgreSQL credentials.
 4. Load Maven dependencies.
-5. Run the required Java classes from IntelliJ.
+5. Run `BankingHttpServer.java` to start the backend API.
+6. Open `frontend/index.html` in your browser to access the frontend.
+
+Make sure the Java API is running before using the frontend.
 
 ## Testing
 
@@ -88,25 +107,44 @@ The project includes tests for:
 - Concurrent withdrawals
 - Concurrent duplicate deposits
 
-All 8 implemented JUnit tests passed during testing.
+**All 8 implemented JUnit tests passed during testing.**
 
 ## Performance Benchmark
 
-A benchmark was conducted using 500 transactions for each worker-thread configuration.
+A performance benchmark was conducted using **50,000 transactions for each worker-thread configuration**, with transactions distributed across four performance-testing accounts.
+
+HikariCP was used for database connection pooling.
+
+### Benchmark Results
 
 | Worker Threads | Transactions | Successful | Failed | Execution Time | TPS |
 |---:|---:|---:|---:|---:|---:|
-| 1 | 500 | 500 | 0 | 33.89 sec | 14.75 |
-| 5 | 500 | 500 | 0 | 9.93 sec | 50.35 |
-| 10 | 500 | 500 | 0 | 7.95 sec | 62.90 |
-| 20 | 500 | 500 | 0 | 7.29 sec | 68.60 |
+| 1 | 50,000 | 50,000 | 0 | 48.56 sec | 1,029.70 |
+| 5 | 50,000 | 50,000 | 0 | 22.29 sec | 2,242.77 |
+| 10 | 50,000 | 50,000 | 0 | 73.53 sec | 680.00 |
+| 20 | 50,000 | 50,000 | 0 | 281.46 sec | 177.64 |
 
-**Observation:** Throughput increased with the number of worker threads. The highest measured throughput was 68.60 transactions per second with 20 threads.
+### Performance Analysis
 
-Note: The benchmark used a single account for deposits, so database row contention may influence the results. This was a 500-transaction test per configuration, not a 50,000-transaction test.
+- A total of **200,000 transactions** were processed across all four configurations.
+- All 200,000 transactions completed successfully, with zero failed transactions.
+- The highest throughput was **2,242.77 transactions per second with 5 worker threads**.
+- Increasing the worker-thread count beyond 5 resulted in reduced throughput.
+- The performance drop at 10 and 20 threads suggests possible database contention, connection-pool pressure, or resource saturation.
+
+### Database Verification
+
+The latest benchmark results were verified directly in PostgreSQL.
+
+- Total benchmark records: 200,000
+- Successful records: 200,000
+- Unique transaction IDs: 200,000
+- Duplicate transaction IDs: 0
+
+The benchmark demonstrates successful transaction processing and provides a basis for analyzing the impact of concurrency on database performance.
 
 ## Author
 
 **Tanya Yadav**
 
-GitHub: https://github.com/heyimtanya
+GitHub: https://github.com/tanyayadav235
